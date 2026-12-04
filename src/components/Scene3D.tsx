@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Environment, Float, Preload } from '@react-three/drei';
 import { useStore } from '../store/useStore';
+import { HARDWARE_CATALOG } from '../data/catalog';
 import { Suspense } from 'react';
 
 const Breadboard = () => {
@@ -40,15 +41,8 @@ const Breadboard = () => {
 };
 
 const NodeModule = ({ type, position }: { type: string, position: [number,number,number] }) => {
-  // Very rough shapes for visual representation
-  const colors: Record<string, string> = {
-    esp32: "#1a1a1a",
-    oled: "#2b4c7e",
-    dht11: "#3b82f6",
-    "hc-sr04": "#eab308",
-    sg90: "#3b82f6",
-    relay: "#ef4444"
-  };
+  // 颜色统一取自模组目录，新增模组无需改动此处
+  const color = HARDWARE_CATALOG[type]?.color ?? "#444444";
   
   return (
     <Float speed={2} rotationIntensity={0.2} floatIntensity={0.5}>
@@ -56,7 +50,7 @@ const NodeModule = ({ type, position }: { type: string, position: [number,number
         <mesh castShadow receiveShadow>
           <boxGeometry args={[1.5, 0.3, 2]} />
           <meshPhysicalMaterial 
-            color={colors[type] || "#444444"} 
+            color={color} 
             roughness={0.5} 
             metalness={0.5} 
             clearcoat={1}

@@ -1,6 +1,7 @@
 import { LeftPanel } from './components/LeftPanel';
 import { RightPanel } from './components/RightPanel';
 import { Scene3D } from './components/Scene3D';
+import { AIPromptBar } from './components/AIPromptBar';
 
 function App() {
   return (
@@ -29,6 +30,9 @@ function App() {
           <RightPanel />
         </div>
       </div>
+
+      {/* AI Natural Language Input */}
+      <AIPromptBar />
     </div>
   );
 }
