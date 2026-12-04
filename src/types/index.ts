@@ -5,7 +5,24 @@
  */
 
 /** 模组功能分类 */
-export type ModuleType = 'mcu' | 'sensor' | 'actuator' | 'display' | 'module';
+export type ModuleType =
+  | 'mcu'      // 主控
+  | 'sensor'   // 传感器
+  | 'input'    // 人机输入（按键、电位器等）
+  | 'actuator' // 执行器
+  | 'display'  // 显示
+  | 'comm'     // 通信
+  | 'module';  // 其他功能模组（继电器等）
+
+/** 标准化接口总线 —— 未来协议兼容校验引擎的基础 */
+export type BusType =
+  | 'GPIO'    // 数字 IO
+  | 'ADC'     // 模拟输入
+  | 'PWM'     // 脉宽调制
+  | 'I2C'
+  | 'UART'
+  | 'SPI'
+  | 'OneWire';
 
 /** 单个模组的固件代码模板（数据驱动代码生成的原料） */
 export interface ModuleCodeTemplate {
@@ -28,6 +45,18 @@ export interface HardwareModule {
   icon: string;
   /** 3D 场景中的主题色 */
   color: string;
+
+  // ---- 标准化规范字段 ----
+  /** 工作电压，如 '3.3V' / '5V' / '3.3-5V' */
+  voltage: string;
+  /** 使用的接口总线 */
+  interfaces: BusType[];
+  /** I2C 地址（仅 I2C 设备），用于未来地址冲突检测 */
+  i2cAddress?: string;
+  /** 需要安装的 Arduino 库名称（Library Manager 检索名） */
+  libraries?: string[];
+
+  /** 物理引脚 */
   pins: string[];
   /** 自然语言关键词，供本地规则引擎 / LLM 匹配 */
   keywords: string[];

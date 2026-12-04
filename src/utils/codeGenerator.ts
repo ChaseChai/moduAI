@@ -49,11 +49,13 @@ function typeOrder(type: string): number {
   const order: Record<string, number> = {
     mcu: 0,
     sensor: 1,
-    actuator: 2,
-    display: 3,
-    module: 4,
+    input: 2,
+    actuator: 3,
+    display: 4,
+    comm: 5,
+    module: 6,
   };
-  return order[type] ?? 5;
+  return order[type] ?? 7;
 }
 
 function dedupe(lines: string[]): string[] {
