@@ -69,4 +69,6 @@ export interface HardwareScheme {
   thoughtProcess: string;
   moduleIds: string[];
   code: string;
+  /** LLM 路径产出的结构化方案（规则引擎路径暂不提供） */
+  scheme?: import('./scheme').Scheme;
 }

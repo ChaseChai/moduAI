@@ -1,20 +1,146 @@
 import { HARDWARE_CATALOG, DEFAULT_MCU_ID } from '../data/catalog';
 import { generateCode } from '../utils/codeGenerator';
+import { validateScheme } from '../utils/schemeValidator';
 import type { HardwareScheme, HardwareModule } from '../types';
+import type { Scheme } from '../types/scheme';
 
 /**
- * AI 需求解析引擎。
+ * AI 需求解析引擎（双通道）。
  *
- * 当前实现：本地关键词规则引擎（零依赖、离线可用、响应可解释）。
- * 未来接入真实 LLM 时，只需把 localRuleEngine 替换为远程调用，
- * 保持 HardwareScheme 返回结构不变，UI 层零改动。
+ * - 配置 VITE_LLM_API_KEY 后：调用 OpenAI 兼容 LLM，
+ *   结构化输出 Scheme JSON，白名单校验，失败自动降级；
+ * - 未配置或调用失败：本地关键词规则引擎（离线可用）。
  */
+
+const API_KEY = import.meta.env.VITE_LLM_API_KEY;
+const BASE_URL = import.meta.env.VITE_LLM_BASE_URL || 'https://api.moonshot.cn/v1';
+const MODEL = import.meta.env.VITE_LLM_MODEL || 'moonshot-v1-8k';
+const LLM_TIMEOUT_MS = 30_000;
+
 export async function analyzeRequirement(prompt: string): Promise<HardwareScheme> {
-  // TODO(LLM): 替换为真实大模型调用，prompt → 结构化 JSON → HardwareScheme
+  if (API_KEY) {
+    try {
+      return await analyzeWithLLM(prompt);
+    } catch (err) {
+      console.warn('[ModuAI] LLM 调用失败，降级为本地规则引擎：', err);
+      const fallback = await localRuleEngine(prompt);
+      fallback.thoughtProcess =
+        '⚠️ AI 云端解析失败，已切换为本地规则引擎（结果可能不够精确）。\n' +
+        fallback.thoughtProcess;
+      return fallback;
+    }
+  }
   return localRuleEngine(prompt);
 }
 
-/** 本地规则引擎：关键词命中 → 模组匹配 → 自动补主控 → 生成代码 */
+// ============================================================
+// LLM 通道：意图 → Scheme JSON（白名单约束）
+// ============================================================
+
+function buildSystemPrompt(): string {
+  const whitelist = Object.values(HARDWARE_CATALOG)
+    .map((m) => `- ${m.id}：${m.name}（${m.description}），适用场景关键词：${m.keywords.join('、')}`)
+    .join('\n');
+
+  return `你是 ModuAI 的硬件方案引擎。用户是完全没有硬件基础的普通人，用自然语言描述想要的应用。
+你的任务：把用户意图拆解为一份硬件方案，严格输出 JSON（不要输出任何其他文字）。
+
+【硬性约束】
+1. modules 只能使用以下白名单模组 id，禁止虚构或推荐未收录的器件：
+${whitelist}
+2. 每个方案必须包含且仅包含一个主控（esp32）。
+3. 只输出白名单模组能实现的方案；用户需求超出能力时，选择最接近的可行子集，不要编造。
+
+【输出 JSON 结构】
+{
+  "name": "方案名（简短中文）",
+  "intent": "用户意图的一句话复述",
+  "modules": ["esp32", "其他模组id"],
+  "wiring": [{ "from": "模组id.引脚", "to": "esp32.GPIO编号" }],
+  "rules": [{ "when": "触发条件（中文）", "then": "执行动作（中文）" }],
+  "ui": [{ "type": "gauge|button|slider|text", "source": "数据来源(可选)", "action": "动作(可选)", "label": "控件中文名" }]
+}
+wiring 可为空数组（由引脚分配器补全）；ui 根据模组自动生成：传感器给 gauge/text，继电器/灯给 button，舵机给 slider。`;
+}
+
+async function analyzeWithLLM(prompt: string): Promise<HardwareScheme> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(`${BASE_URL}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0.3,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: buildSystemPrompt() },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`LLM API 返回 ${res.status}`);
+    }
+
+    const data = await res.json();
+    const content: string = data.choices?.[0]?.message?.content ?? '';
+    const parsed = JSON.parse(stripCodeFence(content));
+
+    const result = validateScheme(parsed);
+    if (!result.ok || !result.scheme) {
+      throw new Error(`方案校验失败：${result.errors.join('；')}`);
+    }
+
+    return schemeToHardwareScheme(result.scheme);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 把合法 Scheme 转成 UI 层使用的 HardwareScheme */
+function schemeToHardwareScheme(scheme: Scheme): HardwareScheme {
+  // 兜底：确保有主控（LLM 可能遗漏，校验器只管白名单不管主控）
+  const modules = [...scheme.modules];
+  const hasMcu = modules.some((id) => HARDWARE_CATALOG[id]?.type === 'mcu');
+  if (!hasMcu) modules.unshift(DEFAULT_MCU_ID);
+
+  const thoughts: string[] = [
+    `方案：${scheme.name}`,
+    `意图：${scheme.intent}`,
+    '',
+    ...modules.map((id) => {
+      const m = HARDWARE_CATALOG[id];
+      return `✔ ${m.name}（${m.description}）`;
+    }),
+  ];
+  if (scheme.rules.length > 0) {
+    thoughts.push('', '联动规则：', ...scheme.rules.map((r) => `当 ${r.when} → ${r.then}`));
+  }
+
+  return {
+    thoughtProcess: thoughts.join('\n'),
+    moduleIds: modules,
+    code: generateCode(modules),
+    scheme: { ...scheme, modules },
+  };
+}
+
+function stripCodeFence(text: string): string {
+  return text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+}
+
+// ============================================================
+// 本地规则引擎通道（离线 / 降级兜底）
+// ============================================================
+
 async function localRuleEngine(prompt: string): Promise<HardwareScheme> {
   // 模拟推理耗时，让 UI 有“AI 正在思考”的节奏感
   await delay(900);
