@@ -1,6 +1,8 @@
 import { HARDWARE_CATALOG, DEFAULT_MCU_ID } from '../data/catalog';
 import { generateCode } from '../utils/codeGenerator';
 import { validateScheme } from '../utils/schemeValidator';
+import { allocatePins } from '../utils/pinAllocator';
+import { checkCompatibility } from '../utils/compatibility';
 import type { HardwareScheme, HardwareModule } from '../types';
 import type { Scheme } from '../types/scheme';
 
@@ -10,6 +12,9 @@ import type { Scheme } from '../types/scheme';
  * - 配置 VITE_LLM_API_KEY 后：调用 OpenAI 兼容 LLM，
  *   结构化输出 Scheme JSON，白名单校验，失败自动降级；
  * - 未配置或调用失败：本地关键词规则引擎（离线可用）。
+ *
+ * 两条通道共用同一套装配管线：引脚自动分配 + 兼容性校验 + 固件生成。
+ * 用户全程不需要手动处理引脚与接线。
  */
 
 const API_KEY = import.meta.env.VITE_LLM_API_KEY;
@@ -31,6 +36,30 @@ export async function analyzeRequirement(prompt: string): Promise<HardwareScheme
     }
   }
   return localRuleEngine(prompt);
+}
+
+/** 统一装配管线：引脚分配 → 兼容校验 → 固件生成 */
+function assembleScheme(modules: string[], thoughts: string[], scheme?: Scheme): HardwareScheme {
+  const allocation = allocatePins(modules);
+  const report = checkCompatibility(modules);
+
+  const issues = [...allocation.errors, ...report.errors];
+  if (issues.length > 0) {
+    thoughts.push('', '⛔ 阻断性问题：', ...issues.map((e) => `- ${e}`));
+  }
+  if (report.warnings.length > 0) {
+    thoughts.push('', '⚠️ 接线注意：', ...report.warnings.map((w) => `- ${w}`));
+  }
+  if (issues.length === 0) {
+    thoughts.push(`✔ 已为 ${allocation.wiring.length} 条信号线自动分配引脚，未发现冲突。`);
+  }
+
+  return {
+    thoughtProcess: thoughts.join('\n'),
+    moduleIds: modules,
+    code: generateCode(modules, allocation.allocations, allocation.wiring),
+    scheme: scheme ? { ...scheme, modules, wiring: allocation.wiring } : undefined,
+  };
 }
 
 // ============================================================
@@ -56,11 +85,12 @@ ${whitelist}
   "name": "方案名（简短中文）",
   "intent": "用户意图的一句话复述",
   "modules": ["esp32", "其他模组id"],
-  "wiring": [{ "from": "模组id.引脚", "to": "esp32.GPIO编号" }],
+  "wiring": [],
   "rules": [{ "when": "触发条件（中文）", "then": "执行动作（中文）" }],
   "ui": [{ "type": "gauge|button|slider|text", "source": "数据来源(可选)", "action": "动作(可选)", "label": "控件中文名" }]
 }
-wiring 可为空数组（由引脚分配器补全）；ui 根据模组自动生成：传感器给 gauge/text，继电器/灯给 button，舵机给 slider。`;
+wiring 一律输出空数组——引脚分配由本地引擎自动完成，不需要你指定。
+ui 根据模组自动生成：传感器给 gauge/text，继电器/灯给 button，舵机给 slider。`;
 }
 
 async function analyzeWithLLM(prompt: string): Promise<HardwareScheme> {
@@ -125,12 +155,7 @@ function schemeToHardwareScheme(scheme: Scheme): HardwareScheme {
     thoughts.push('', '联动规则：', ...scheme.rules.map((r) => `当 ${r.when} → ${r.then}`));
   }
 
-  return {
-    thoughtProcess: thoughts.join('\n'),
-    moduleIds: modules,
-    code: generateCode(modules),
-    scheme: { ...scheme, modules },
-  };
+  return assembleScheme(modules, thoughts, scheme);
 }
 
 function stripCodeFence(text: string): string {
@@ -176,13 +201,9 @@ async function localRuleEngine(prompt: string): Promise<HardwareScheme> {
   }
 
   const moduleIds = matched.map((m) => m.module.id);
-  thoughts.push(`共匹配 ${moduleIds.length} 个模组，已生成引脚兼容的固件代码。`);
+  thoughts.push(`共匹配 ${moduleIds.length} 个模组。`);
 
-  return {
-    thoughtProcess: thoughts.join('\n'),
-    moduleIds,
-    code: generateCode(moduleIds),
-  };
+  return assembleScheme(moduleIds, thoughts);
 }
 
 function delay(ms: number) {

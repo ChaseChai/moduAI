@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { generateCode } from '../utils/codeGenerator';
+import { allocatePins } from '../utils/pinAllocator';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,7 +12,11 @@ export const RightPanel = () => {
   const { selectedModuleIds, analysis, isAnalyzing } = useStore();
   const [tab, setTab] = useState<Tab>('code');
   const [copied, setCopied] = useState(false);
-  const code = generateCode(selectedModuleIds);
+  // 手动选择模组同样走自动引脚分配，代码头部附接线表
+  const code = useMemo(() => {
+    const allocation = allocatePins(selectedModuleIds);
+    return generateCode(selectedModuleIds, allocation.allocations, allocation.wiring);
+  }, [selectedModuleIds]);
 
   const handleCopy = async () => {
     try {

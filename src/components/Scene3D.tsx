@@ -1,8 +1,10 @@
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Environment, Float, Preload } from '@react-three/drei';
+import { OrbitControls, Environment, Float, Preload, useGLTF } from '@react-three/drei';
 import { useStore } from '../store/useStore';
 import { HARDWARE_CATALOG } from '../data/catalog';
-import { Suspense } from 'react';
+import { getModelAsset } from '../data/modelRegistry';
+import { Component, Suspense, useMemo } from 'react';
+import type { ReactNode } from 'react';
 
 const Breadboard = () => {
   return (
@@ -12,7 +14,7 @@ const Breadboard = () => {
         <boxGeometry args={[4, 0.4, 6]} />
         <meshPhysicalMaterial color="#ffffff" roughness={0.7} metalness={0.1} />
       </mesh>
-      
+
       {/* Decorative details - Rails */}
       <mesh position={[-1.6, 0.21, 0]}>
         <boxGeometry args={[0.05, 0.02, 5.8]} />
@@ -40,34 +42,66 @@ const Breadboard = () => {
   );
 };
 
-const NodeModule = ({ type, position }: { type: string, position: [number,number,number] }) => {
-  // 颜色统一取自模组目录，新增模组无需改动此处
-  const color = HARDWARE_CATALOG[type]?.color ?? "#444444";
-  
+/** 光影方块兜底：未收录 3D 资产或加载失败时使用 */
+const BlockModel = ({ id }: { id: string }) => {
+  const color = HARDWARE_CATALOG[id]?.color ?? "#444444";
+  return (
+    <group>
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[1.5, 0.3, 2]} />
+        <meshPhysicalMaterial color={color} roughness={0.5} metalness={0.5} clearcoat={1} />
+      </mesh>
+      <mesh position={[0, 0.2, 0]} castShadow>
+        <boxGeometry args={[0.8, 0.1, 0.8]} />
+        <meshStandardMaterial color="#111" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.16, 0.8]} rotation={[-Math.PI/2, 0, 0]}>
+        <planeGeometry args={[1, 0.2]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.5} />
+      </mesh>
+    </group>
+  );
+};
+
+/** 成品 GLB 模型（来自 modelRegistry 登记的资产库） */
+const GLBModel = ({ id }: { id: string }) => {
+  const asset = getModelAsset(id);
+  const gltf = useGLTF(asset!.file);
+  const scene = useMemo(() => gltf.scene.clone(), [gltf]);
+  return <primitive object={scene} scale={asset!.scale ?? 1} rotation={[0, asset!.rotationY ?? 0, 0]} />;
+};
+
+/** 模型加载失败时自动回退为光影方块 */
+class ModelErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('[ModuAI] 3D 模型加载失败，回退为方块：', error);
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
+
+const NodeModule = ({ id, position }: { id: string; position: [number, number, number] }) => {
+  const hasAsset = Boolean(getModelAsset(id));
   return (
     <Float speed={2} rotationIntensity={0.2} floatIntensity={0.5}>
       <group position={position}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[1.5, 0.3, 2]} />
-          <meshPhysicalMaterial 
-            color={color} 
-            roughness={0.5} 
-            metalness={0.5} 
-            clearcoat={1}
-          />
-        </mesh>
-        
-        {/* Tiny components on board */}
-        <mesh position={[0, 0.2, 0]} castShadow>
-          <boxGeometry args={[0.8, 0.1, 0.8]} />
-          <meshStandardMaterial color="#111" roughness={0.9} />
-        </mesh>
-        
-        {/* Silkscreen text approximation */}
-        <mesh position={[0, 0.16, 0.8]} rotation={[-Math.PI/2, 0, 0]}>
-          <planeGeometry args={[1, 0.2]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.5} />
-        </mesh>
+        {hasAsset ? (
+          <ModelErrorBoundary fallback={<BlockModel id={id} />}>
+            <Suspense fallback={null}>
+              <GLBModel id={id} />
+            </Suspense>
+          </ModelErrorBoundary>
+        ) : (
+          <BlockModel id={id} />
+        )}
       </group>
     </Float>
   );
@@ -75,44 +109,48 @@ const NodeModule = ({ type, position }: { type: string, position: [number,number
 
 export const Scene3D = () => {
   const { selectedModuleIds } = useStore();
-  
+
+  // 自动布局：主控居中，外设环绕——用户无需任何拖拽操作
+  const mcuIds = selectedModuleIds.filter((id) => HARDWARE_CATALOG[id]?.type === 'mcu');
+  const peripheralIds = selectedModuleIds.filter((id) => HARDWARE_CATALOG[id]?.type !== 'mcu');
+
   return (
     <div className="absolute inset-0 z-0">
       <Canvas shadows camera={{ position: [5, 5, 5], fov: 45 }}>
         <color attach="background" args={["#000000"]} />
         <fog attach="fog" args={["#000000", 10, 30]} />
-        
+
         {/* Studio Lighting Setup */}
         <ambientLight intensity={0.5} />
-        <spotLight 
-          position={[10, 10, 5]} 
-          intensity={200} 
-          angle={0.5} 
-          penumbra={1} 
-          castShadow 
-          shadow-mapSize={[2048, 2048]} 
+        <spotLight
+          position={[10, 10, 5]}
+          intensity={200}
+          angle={0.5}
+          penumbra={1}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
         />
         <pointLight position={[-10, -10, -10]} intensity={20} color="#4f46e5" />
         <pointLight position={[10, 0, -10]} intensity={20} color="#ec4899" />
-        
+
         <Environment preset="night" blur={0.8} />
 
         <Suspense fallback={null}>
           <group position={[0, -1, 0]}>
             <Breadboard />
-            
-            {selectedModuleIds.map((id, index) => {
-              // Layout them around the breadboard
+
+            {mcuIds.map((id) => (
+              <NodeModule key={id} id={id} position={[0, 1, 0]} />
+            ))}
+
+            {peripheralIds.map((id, index) => {
               const radius = 3.5;
-              const angle = (index / Math.max(1, selectedModuleIds.length)) * Math.PI * 2;
-              const x = Math.cos(angle) * radius;
-              const z = Math.sin(angle) * radius;
-              
+              const angle = (index / Math.max(1, peripheralIds.length)) * Math.PI * 2;
               return (
-                <NodeModule 
-                  key={id} 
-                  type={id} 
-                  position={[x, 1 + Math.sin(index) * 0.5, z]} 
+                <NodeModule
+                  key={id}
+                  id={id}
+                  position={[Math.cos(angle) * radius, 1 + Math.sin(index) * 0.5, Math.sin(angle) * radius]}
                 />
               );
             })}
@@ -120,8 +158,8 @@ export const Scene3D = () => {
           <Preload all />
         </Suspense>
 
-        <OrbitControls 
-          enableDamping 
+        <OrbitControls
+          enableDamping
           dampingFactor={0.05}
           maxPolarAngle={Math.PI / 2 - 0.1}
           minDistance={3}
@@ -133,4 +171,3 @@ export const Scene3D = () => {
     </div>
   );
 };
-
