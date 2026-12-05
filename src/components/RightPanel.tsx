@@ -2,11 +2,18 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { generateCode } from '../utils/codeGenerator';
 import { allocatePins } from '../utils/pinAllocator';
+import { ControlPanel } from './ControlPanel';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { motion, AnimatePresence } from 'framer-motion';
 
-type Tab = 'code' | 'analysis';
+type Tab = 'code' | 'analysis' | 'control';
+
+const TAB_LABELS: Record<Tab, string> = {
+  code: 'main.cpp',
+  analysis: 'AI 分析',
+  control: '设备控制',
+};
 
 export const RightPanel = () => {
   const { selectedModuleIds, analysis, isAnalyzing } = useStore();
@@ -38,7 +45,7 @@ export const RightPanel = () => {
           <div className="w-3 h-3 rounded-full bg-[#27c93f] shadow-sm" />
         </div>
         <div className="flex-1 flex justify-center gap-1">
-          {(['code', 'analysis'] as Tab[]).map((t) => (
+          {(['code', 'analysis', 'control'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -46,7 +53,7 @@ export const RightPanel = () => {
                 tab === t ? 'bg-white/15 text-white' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
-              {t === 'code' ? 'main.cpp' : 'AI 分析'}
+              {TAB_LABELS[t]}
             </button>
           ))}
         </div>
@@ -84,7 +91,7 @@ export const RightPanel = () => {
                 {code}
               </SyntaxHighlighter>
             </motion.div>
-          ) : (
+          ) : tab === 'analysis' ? (
             <motion.div
               key="analysis"
               initial={{ opacity: 0 }}
@@ -101,6 +108,16 @@ export const RightPanel = () => {
                   还没有 AI 分析记录。在下方输入框用自然语言描述你的创意，AI 会自动拆解需求并匹配模组。
                 </span>
               )}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="control"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="h-full"
+            >
+              <ControlPanel />
             </motion.div>
           )}
         </AnimatePresence>
