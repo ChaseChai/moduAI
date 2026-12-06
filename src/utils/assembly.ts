@@ -38,8 +38,10 @@ export function layoutModules(moduleIds: string[]): Record<string, [number, numb
     }
   }
   peripherals.forEach((id, index) => {
+    // 从正前方开始逆时针排布；所有模组落在同一平面，避免悬浮感。
     const angle = (index / Math.max(1, peripherals.length)) * Math.PI * 2;
-    positions[id] = [Math.cos(angle) * 3.5, 1 + Math.sin(index) * 0.5, Math.sin(angle) * 3.5];
+    const radius = peripherals.length > 6 ? 4.2 : 3.5;
+    positions[id] = [Math.sin(angle) * radius, 1, Math.cos(angle) * radius];
   });
 
   return positions;
