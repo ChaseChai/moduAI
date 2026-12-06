@@ -1,19 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #121212;
-  --color-surface: rgba(255, 255, 255, 0.05);
-  --color-surfaceBorder: rgba(255, 255, 255, 0.1);
-  --color-cyber: #00f0ff;
+  /* Schematik 风格设计令牌：暖纸底 + 墨色文字 + 柠檬黄 CTA + 蓝色高亮 */
+  --color-paper: #f0ede4;
+  --color-card: #fbfaf6;
+  --color-ink: #1c1917;
+  --color-sub: #78716c;
+  --color-line: #e4e0d5;
+  --color-accent: #f5d90a;
+  --color-hl: #60a5fa;
+  --color-cyber: #60a5fa;
+  --color-background: #f0ede4;
 }
 
 @layer base {
   body {
-    @apply bg-background text-white m-0 p-0 overflow-hidden font-sans selection:bg-cyber selection:text-white;
+    @apply bg-paper text-ink m-0 p-0 overflow-hidden font-sans selection:bg-hl selection:text-ink;
   }
 }
 
-/* Custom scrollbar for an Apple-like polished look */
+/* 浅色细滚动条 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -22,10 +28,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: #d6d0c2;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: #c4bdae;
 }
-

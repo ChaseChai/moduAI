@@ -94,7 +94,7 @@ export const ControlPanel = () => {
 
   if (selectedModuleIds.length === 0) {
     return (
-      <p className="p-6 text-gray-500 text-[13px] leading-relaxed">
+      <p className="p-5 text-sub text-[13px] leading-relaxed">
         还没有设备。先在下方输入框让 AI 生成一套方案，组装完成后就能在这里控制虚拟组件。
       </p>
     );
@@ -112,16 +112,16 @@ export const ControlPanel = () => {
           const isMcu = m.type === 'mcu';
 
           return (
-            <div key={id} className="rounded-xl border border-white/10 bg-white/5 p-3">
+            <div key={id} className="rounded-xl border border-line bg-white p-3">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[13px] text-white font-medium">{m.icon} {m.name}</span>
-                {isMcu && <span className="text-[11px] text-[#00f0ff]">● 在线</span>}
+                <span className="text-[13px] text-ink font-medium">{m.icon} {m.name}</span>
+                {isMcu && <span className="text-[11px] text-[#2563eb]">● 在线</span>}
               </div>
 
               {isSensor && (
-                <div className="text-[22px] font-light text-[#00f0ff] tabular-nums">
+                <div className="text-[22px] font-light text-[#2563eb] tabular-nums">
                   {values[id] ?? '—'}
-                  <span className="ml-2 text-[11px] text-gray-500">
+                  <span className="ml-2 text-[11px] text-sub">
                     {SENSOR_SIM[id]?.label ?? BINARY_SIM[id]?.label ?? '读数'}（模拟）
                   </span>
                 </div>
@@ -135,9 +135,9 @@ export const ControlPanel = () => {
                     max={180}
                     value={device.angle ?? 0}
                     onChange={(e) => setDeviceState(id, { angle: Number(e.target.value) })}
-                    className="flex-1 accent-[#00f0ff]"
+                    className="flex-1 accent-[#60a5fa]"
                   />
-                  <span className="text-[13px] text-white tabular-nums w-12 text-right">{device.angle ?? 0}°</span>
+                  <span className="text-[13px] text-ink tabular-nums w-12 text-right">{device.angle ?? 0}°</span>
                 </div>
               )}
 
@@ -146,8 +146,8 @@ export const ControlPanel = () => {
                   onClick={() => setDeviceState(id, { on: !device.on })}
                   className={`w-full py-2 rounded-lg text-[13px] font-medium transition-all border ${
                     device.on
-                      ? 'bg-[#00f0ff]/20 border-[#00f0ff]/50 text-[#00f0ff]'
-                      : 'bg-black/30 border-white/10 text-gray-400 hover:text-white hover:border-white/30'
+                      ? 'bg-accent border-accent text-ink'
+                      : 'bg-paper border-line text-sub hover:text-ink hover:border-sub/50'
                   }`}
                 >
                   {device.on ? '● 运行中，点击关闭' : '○ 待机，点击开启'}
@@ -161,27 +161,27 @@ export const ControlPanel = () => {
         {deviceLog.length > 0 && (
           <div className="mt-1 flex flex-col gap-1">
             {deviceLog.slice(-4).map((line, i) => (
-              <p key={i} className="text-[12px] text-gray-400 leading-relaxed">{line}</p>
+              <p key={i} className="text-[12px] text-sub leading-relaxed">{line}</p>
             ))}
           </div>
         )}
       </div>
 
       {/* 自然语言控制输入 */}
-      <form onSubmit={handleSubmit} className="p-3 border-t border-white/10">
-        <div className="flex items-center gap-2 bg-black/40 border border-white/10 rounded-xl px-3 py-2 focus-within:border-[#00f0ff]/40 transition-colors">
+      <form onSubmit={handleSubmit} className="p-3 border-t border-line">
+        <div className="flex items-center gap-2 bg-paper border border-line rounded-xl px-3 py-2 focus-within:border-hl transition-colors">
           <span className="text-sm">🎙️</span>
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="对设备说：把蜂鸣器打开 / 舵机转到90度"
-            className="flex-1 bg-transparent outline-none text-[12px] text-white placeholder-gray-600"
+            className="flex-1 bg-transparent outline-none text-[12px] text-ink placeholder-sub/70"
             disabled={busy}
           />
           <button
             type="submit"
             disabled={busy || !input.trim()}
-            className="text-[12px] text-[#00f0ff] disabled:opacity-40"
+            className="text-[12px] font-medium text-[#2563eb] disabled:opacity-40"
           >
             {busy ? '…' : '发送'}
           </button>

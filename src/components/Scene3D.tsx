@@ -56,7 +56,7 @@ const BlockModel = ({ id }: { id: string }) => {
   const device = useStore((s) => s.deviceStates[id]);
   const baseColor = HARDWARE_CATALOG[id]?.color ?? '#444444';
   const isOn = Boolean(device?.on);
-  const glowColor = id === 'neopixel' ? '#ec4899' : '#00f0ff';
+  const glowColor = id === 'neopixel' ? '#ec4899' : '#60a5fa';
   const angle = device?.angle ?? 0;
   const pulseRef = useRef<Group>(null);
 
@@ -173,10 +173,10 @@ const NodeModule = ({
           {/* 模组名牌 + 实时状态 */}
           <Html position={[0, 1.2, 0]} center distanceFactor={12} style={{ pointerEvents: 'none' }}>
             <div className="flex flex-col items-center gap-0.5 whitespace-nowrap select-none">
-              <span className="px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-[11px] text-white font-medium">
+              <span className="px-2 py-0.5 rounded-md border border-line bg-white/85 text-[11px] font-medium text-ink shadow-sm backdrop-blur-sm">
                 {HARDWARE_CATALOG[id]?.name}
               </span>
-              <span className={`text-[10px] ${device?.on ? 'text-[#00f0ff]' : 'text-gray-400'}`}>
+              <span className={`text-[10px] ${device?.on ? 'text-[#2563eb]' : 'text-sub'}`}>
                 {deviceStatusText(id, device)}
               </span>
             </div>
@@ -217,10 +217,10 @@ export const Scene3D = () => {
   return (
     <div className="absolute inset-0 z-0">
       <Canvas shadows camera={{ position: [6, 6, 6], fov: 45 }}>
-        <color attach="background" args={["#000000"]} />
-        <fog attach="fog" args={["#000000", 10, 30]} />
+        <color attach="background" args={["#f0ede4"]} />
+        <fog attach="fog" args={["#f0ede4", 10, 30]} />
 
-        <ambientLight intensity={0.5} />
+        <ambientLight intensity={0.8} />
         <spotLight
           position={[10, 10, 5]}
           intensity={200}
@@ -229,10 +229,10 @@ export const Scene3D = () => {
           castShadow
           shadow-mapSize={[2048, 2048]}
         />
-        <pointLight position={[-10, -10, -10]} intensity={20} color="#4f46e5" />
-        <pointLight position={[10, 0, -10]} intensity={20} color="#ec4899" />
+        <pointLight position={[-10, -10, -10]} intensity={12} color="#60a5fa" />
+        <pointLight position={[10, 0, -10]} intensity={8} color="#f5d90a" />
 
-        <Environment preset="night" blur={0.8} />
+        <Environment preset="city" blur={0.8} />
 
         <Suspense fallback={null}>
           <group position={[0, -1, 0]}>
@@ -257,7 +257,7 @@ export const Scene3D = () => {
                 <Line
                   key={`${w.from}-${w.to}`}
                   points={[from, to]}
-                  color="#00f0ff"
+                  color="#60a5fa"
                   lineWidth={1.5}
                   transparent
                   opacity={0.55}

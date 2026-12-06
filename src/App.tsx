@@ -6,20 +6,26 @@ import { AssemblyOverlay } from './components/AssemblyOverlay';
 
 function App() {
   return (
-    <div className="w-screen h-screen bg-[#050505] overflow-hidden font-sans text-white relative selection:bg-[#00f0ff] selection:text-white">
-      {/* Background Ambient Lights */}
-      <div className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-[#8a2be2] rounded-full filter blur-[150px] opacity-20 pointer-events-none transition-all duration-1000" />
-      <div className="absolute bottom-[-20%] right-[-10%] w-[50vw] h-[50vw] bg-[#00f0ff] rounded-full filter blur-[150px] opacity-10 pointer-events-none transition-all duration-1000" />
-      
+    <div className="w-screen h-screen bg-paper overflow-hidden font-sans text-ink relative selection:bg-hl selection:text-ink">
+      {/* 顶部品牌栏：ModuAI + 一句话定位 */}
+      <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-8 py-4 pointer-events-none">
+        <div className="flex items-center gap-2">
+          <span className="inline-block w-6 h-6 rounded-md bg-ink text-paper text-[13px] font-bold flex items-center justify-center">M</span>
+          <span className="text-[15px] font-semibold tracking-tight">ModuAI</span>
+          <span className="ml-2 px-2 py-0.5 rounded bg-hl text-ink text-[11px] font-medium">Build hardware with AI</span>
+        </div>
+        <span className="text-[12px] text-sub">说想法 → 看方案 → 照着接 → 点火用</span>
+      </header>
+
       {/* 3D Scene */}
       <div className="absolute inset-0 z-0">
         <Scene3D />
       </div>
 
       {/* Floating Layout panels */}
-      <div className="absolute inset-0 z-10 flex w-full h-full pointer-events-none p-8 gap-8">
+      <div className="absolute inset-0 z-10 flex w-full h-full pointer-events-none p-6 pt-16 gap-6">
         {/* Left Col */}
-        <div className="w-[340px] lg:w-[400px] h-full pointer-events-auto flex flex-col">
+        <div className="w-[320px] lg:w-[360px] h-full pointer-events-auto flex flex-col">
           <LeftPanel />
         </div>
 
@@ -42,4 +48,3 @@ function App() {
 }
 
 export default App;
-
