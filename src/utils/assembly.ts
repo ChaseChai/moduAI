@@ -34,14 +34,14 @@ export function layoutModules(moduleIds: string[]): Record<string, [number, numb
 
   for (const id of ordered) {
     if (HARDWARE_CATALOG[id]?.type === 'mcu') {
-      positions[id] = [0, 1, 0];
+      positions[id] = [0, -0.25, 0];
     }
   }
   peripherals.forEach((id, index) => {
     // 从正前方开始逆时针排布；所有模组落在同一平面，避免悬浮感。
     const angle = (index / Math.max(1, peripherals.length)) * Math.PI * 2;
     const radius = peripherals.length > 6 ? 4.2 : 3.5;
-    positions[id] = [Math.sin(angle) * radius, 1, Math.cos(angle) * radius];
+    positions[id] = [Math.sin(angle) * radius, -0.25, Math.cos(angle) * radius];
   });
 
   return positions;

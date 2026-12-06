@@ -1,6 +1,7 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows, Preload, useGLTF, Line, Html } from '@react-three/drei';
+import { OrbitControls, Environment, ContactShadows, Preload, useGLTF, Line, Html, RoundedBox } from '@react-three/drei';
 import { useStore } from '../store/useStore';
+import { HardwareModuleModel } from './HardwareModuleModel';
 import { HARDWARE_CATALOG } from '../data/catalog';
 import { getModelAsset } from '../data/modelRegistry';
 import { allocatePins } from '../utils/pinAllocator';
@@ -12,31 +13,43 @@ import type { Group } from 'three';
 import type { Line2 } from 'three-stdlib';
 
 const Breadboard = () => {
+  const holes = useMemo(() => {
+    const points: Point3[] = [];
+    for (let row = 0; row < 20; row += 1) {
+      const z = -2.5 + row * 0.26;
+      [-1.22, -0.98, -0.74, -0.5, -0.26, 0.26, 0.5, 0.74, 0.98, 1.22].forEach((x) => {
+        points.push([x, 0.207, z]);
+      });
+      [-1.67, 1.67].forEach((x) => points.push([x, 0.207, z]));
+    }
+    return points;
+  }, []);
+
   return (
     <group position={[0, -0.5, 0]}>
-      <mesh receiveShadow castShadow>
-        <boxGeometry args={[4, 0.4, 6]} />
-        <meshPhysicalMaterial color="#ffffff" roughness={0.7} metalness={0.1} />
+      <RoundedBox args={[4, 0.4, 6]} radius={0.1} smoothness={4} receiveShadow castShadow>
+        <meshPhysicalMaterial color="#f8f7f2" roughness={0.72} metalness={0.02} clearcoat={0.15} />
+      </RoundedBox>
+      <mesh position={[0, 0.205, 0]}>
+        <boxGeometry args={[0.18, 0.018, 5.5]} />
+        <meshStandardMaterial color="#deddd7" roughness={0.8} />
       </mesh>
-      <mesh position={[-1.6, 0.21, 0]}>
-        <boxGeometry args={[0.05, 0.02, 5.8]} />
-        <meshStandardMaterial color="#cc1111" />
-      </mesh>
-      <mesh position={[-1.3, 0.21, 0]}>
-        <boxGeometry args={[0.05, 0.02, 5.8]} />
-        <meshStandardMaterial color="#1111cc" />
-      </mesh>
-      {Array.from({ length: 4 }).map((_, i) => (
-        <group key={"col-"+i} position={[-0.8 + i * 0.5, 0, 0]}>
-          {Array.from({ length: 15 }).map((_, j) => (
-             <group key={"pin-"+j} position={[0, 0.12, -1.2 + j * 0.8]}>
-               <mesh castShadow receiveShadow>
-                 <cylinderGeometry args={[0.03, 0.03, 0.2, 8]} />
-                 <meshStandardMaterial color="#333333" metalness={0.8} roughness={0.2} />
-               </mesh>
-             </group>
-          ))}
-        </group>
+      {[
+        { x: -1.82, color: '#d66a64' },
+        { x: -1.52, color: '#6a8fbd' },
+        { x: 1.52, color: '#d66a64' },
+        { x: 1.82, color: '#6a8fbd' },
+      ].map(({ x, color }) => (
+        <mesh key={x} position={[x, 0.208, 0]}>
+          <boxGeometry args={[0.025, 0.012, 5.55]} />
+          <meshStandardMaterial color={color} roughness={0.7} />
+        </mesh>
+      ))}
+      {holes.map((position, index) => (
+        <mesh key={index} position={position}>
+          <boxGeometry args={[0.085, 0.015, 0.085]} />
+          <meshStandardMaterial color="#343638" roughness={0.9} />
+        </mesh>
       ))}
     </group>
   );
@@ -52,64 +65,6 @@ function deviceStatusText(id: string, state?: { on?: boolean; angle?: number }):
   if (type === 'mcu') return '● 在线';
   return HARDWARE_CATALOG[id]?.description ?? '';
 }
-
-/** 光影方块兜底模型，外观随虚拟设备状态联动 */
-const BlockModel = ({ id }: { id: string }) => {
-  const device = useStore((s) => s.deviceStates[id]);
-  const baseColor = HARDWARE_CATALOG[id]?.color ?? '#444444';
-  const isOn = Boolean(device?.on);
-  const glowColor = id === 'neopixel' ? '#ec4899' : '#60a5fa';
-  const angle = device?.angle ?? 0;
-  const pulseRef = useRef<Group>(null);
-
-  // 蜂鸣器/继电器吸合时的脉冲动效
-  useFrame(({ clock }) => {
-    if (pulseRef.current) {
-      const s = isOn && (id === 'buzzer' || id === 'relay') ? 1 + Math.sin(clock.elapsedTime * 10) * 0.05 : 1;
-      pulseRef.current.scale.setScalar(s);
-    }
-  });
-
-  return (
-    <group ref={pulseRef}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[1.5, 0.3, 2]} />
-        <meshPhysicalMaterial
-          color={baseColor}
-          roughness={0.5}
-          metalness={0.5}
-          clearcoat={1}
-          emissive={isOn ? glowColor : '#000000'}
-          emissiveIntensity={isOn ? 0.7 : 0}
-        />
-      </mesh>
-      <mesh position={[0, 0.2, 0]} castShadow>
-        <boxGeometry args={[0.8, 0.1, 0.8]} />
-        <meshStandardMaterial
-          color={isOn ? glowColor : '#111'}
-          roughness={0.9}
-          emissive={isOn ? glowColor : '#000000'}
-          emissiveIntensity={isOn ? 0.9 : 0}
-        />
-      </mesh>
-
-      {/* 舵机摆臂：随角度状态旋转 */}
-      {id === 'sg90' && (
-        <group position={[0, 0.3, 0]} rotation={[0, -(angle / 180) * Math.PI, 0]}>
-          <mesh position={[0.45, 0, 0]} castShadow>
-            <boxGeometry args={[1, 0.06, 0.16]} />
-            <meshStandardMaterial color="#e2e8f0" />
-          </mesh>
-        </group>
-      )}
-
-      <mesh position={[0, 0.16, 0.8]} rotation={[-Math.PI/2, 0, 0]}>
-        <planeGeometry args={[1, 0.2]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.5} />
-      </mesh>
-    </group>
-  );
-};
 
 const GLBModel = ({ id }: { id: string }) => {
   const asset = getModelAsset(id);
@@ -248,21 +203,22 @@ const NodeModule = ({
       scale={0.001}
     >
       {hasAsset ? (
-        <ModelErrorBoundary fallback={<BlockModel id={id} />}>
+        <ModelErrorBoundary fallback={<HardwareModuleModel id={id} />}>
           <Suspense fallback={null}>
             <GLBModel id={id} />
           </Suspense>
         </ModelErrorBoundary>
       ) : (
-        <BlockModel id={id} />
+        <HardwareModuleModel id={id} />
       )}
       {/* 模组名牌 + 实时状态，落位后淡入 */}
       <Html position={[0, 1.2, 0]} center distanceFactor={12} style={{ pointerEvents: 'none' }}>
-        <div ref={labelRef} className="flex flex-col items-center gap-0.5 whitespace-nowrap select-none opacity-0">
-          <span className="px-2 py-0.5 rounded-md border border-line bg-white/85 text-[11px] font-medium text-ink shadow-sm backdrop-blur-sm">
+        <div ref={labelRef} className="flex flex-col items-center gap-1 whitespace-nowrap select-none opacity-0">
+          <span className="flex items-center gap-1.5 rounded-full border border-line bg-white/90 px-2.5 py-1 text-[11px] font-medium text-ink shadow-[0_3px_12px_rgba(28,25,23,0.08)] backdrop-blur-sm">
+            <span className={`h-1.5 w-1.5 rounded-full ${device?.on || id === 'esp32' ? 'bg-[#60a5fa]' : 'bg-[#c4bdae]'}`} />
             {HARDWARE_CATALOG[id]?.name}
           </span>
-          <span className={`text-[10px] ${device?.on ? 'text-[#2563eb]' : 'text-sub'}`}>
+          <span className={`rounded-full bg-paper/80 px-1.5 py-0.5 text-[9px] ${device?.on ? 'text-[#2563eb]' : 'text-sub'}`}>
             {deviceStatusText(id, device)}
           </span>
         </div>
@@ -320,7 +276,7 @@ export const Scene3D = () => {
         <pointLight position={[10, 0, -10]} intensity={8} color="#f5d90a" />
 
         <Environment preset="city" blur={0.8} />
-        <ContactShadows position={[0, -1.72, 0]} opacity={0.28} scale={18} blur={2.8} far={8} color="#78716c" />
+        <ContactShadows position={[0, -1.32, 0]} opacity={0.25} scale={18} blur={2.8} far={5} color="#78716c" />
 
         <Suspense fallback={null}>
           <group position={[0, -1, 0]}>
@@ -339,7 +295,7 @@ export const Scene3D = () => {
             {wiresVisible && wiring.map((wire, index) => {
               const moduleId = wire.from.split('.')[0];
               const from = positions[moduleId];
-              const to = positions['esp32'] ?? ([0, 1, 0] as Point3);
+              const to = positions['esp32'] ?? ([0, -0.25, 0] as Point3);
               if (!from) return null;
               return (
                 <SignalCable
@@ -356,7 +312,7 @@ export const Scene3D = () => {
 
         <OrbitControls
           makeDefault
-          target={[0, 0, 0]}
+          target={[0, -0.65, 0]}
           enableDamping
           dampingFactor={0.075}
           rotateSpeed={0.7}
