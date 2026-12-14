@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { HARDWARE_CATALOG } from '../data/catalog';
 import type { HardwareScheme } from '../types';
 import type { DeviceState } from '../types/device';
+import type { Scheme } from '../types/scheme';
 
 /** 按模组类型生成初始虚拟状态 */
 function initialDeviceState(moduleId: string): DeviceState {
@@ -23,6 +24,8 @@ interface AppState {
   isAnalyzing: boolean;
   /** AI 最近一次解析的思考过程 */
   analysis: string | null;
+  /** 当前方案：保留 when/then 等语义，供重新生成固件使用 */
+  currentScheme: Scheme | null;
 
   /** 组装演示：已完成的步骤数与播放状态 */
   assemblyStep: number;
@@ -51,6 +54,7 @@ export const useStore = create<AppState>((set) => ({
   selectedModuleIds: [],
   isAnalyzing: false,
   analysis: null,
+  currentScheme: null,
   assemblyStep: 0,
   isAssembling: false,
   deviceStates: {},
@@ -63,6 +67,8 @@ export const useStore = create<AppState>((set) => ({
         : [...state.selectedModuleIds, id];
       return {
         selectedModuleIds: selected,
+        // 手动增删模组后，旧方案规则可能已不适用于新组合。
+        currentScheme: null,
         deviceStates: { ...initialDeviceStates(selected), ...state.deviceStates },
       };
     }),
@@ -71,6 +77,7 @@ export const useStore = create<AppState>((set) => ({
     set({
       selectedModuleIds: scheme.moduleIds,
       analysis: scheme.thoughtProcess,
+      currentScheme: scheme.scheme ?? null,
       isAnalyzing: false,
       // 新方案 → 重置设备状态并重播组装动画
       deviceStates: initialDeviceStates(scheme.moduleIds),

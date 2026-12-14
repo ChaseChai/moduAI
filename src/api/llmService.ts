@@ -3,6 +3,7 @@ import { generateCode } from '../utils/codeGenerator';
 import { validateScheme } from '../utils/schemeValidator';
 import { allocatePins } from '../utils/pinAllocator';
 import { checkCompatibility } from '../utils/compatibility';
+import { compileRules, inferRules } from '../utils/ruleCompiler';
 import type { HardwareScheme, HardwareModule } from '../types';
 import type { Scheme } from '../types/scheme';
 
@@ -44,6 +45,14 @@ function assembleScheme(modules: string[], thoughts: string[], scheme?: Scheme):
   const report = checkCompatibility(modules);
 
   const issues = [...allocation.errors, ...report.errors];
+  const rules = scheme?.rules ?? [];
+  const compiled = compileRules(modules, rules);
+  if (rules.length > 0) {
+    thoughts.push('', `✔ 已将 ${compiled.compiledCount}/${rules.length} 条联动规则编译进固件。`);
+  }
+  if (compiled.warnings.length > 0) {
+    thoughts.push(...compiled.warnings.map((warning) => `⚠️ ${warning}`));
+  }
   if (issues.length > 0) {
     thoughts.push('', '⛔ 阻断性问题：', ...issues.map((e) => `- ${e}`));
   }
@@ -57,7 +66,7 @@ function assembleScheme(modules: string[], thoughts: string[], scheme?: Scheme):
   return {
     thoughtProcess: thoughts.join('\n'),
     moduleIds: modules,
-    code: generateCode(modules, allocation.allocations, allocation.wiring),
+    code: generateCode(modules, allocation.allocations, allocation.wiring, rules),
     scheme: scheme ? { ...scheme, modules, wiring: allocation.wiring } : undefined,
   };
 }
@@ -203,7 +212,19 @@ async function localRuleEngine(prompt: string): Promise<HardwareScheme> {
   const moduleIds = matched.map((m) => m.module.id);
   thoughts.push(`共匹配 ${moduleIds.length} 个模组。`);
 
-  return assembleScheme(moduleIds, thoughts);
+  const scheme: Scheme = {
+    name: '本地规则方案',
+    intent: prompt,
+    modules: moduleIds,
+    wiring: [],
+    rules: inferRules(prompt, moduleIds),
+    ui: [],
+  };
+  if (scheme.rules.length > 0) {
+    thoughts.push('', '联动规则：', ...scheme.rules.map((rule) => `当 ${rule.when} → ${rule.then}`));
+  }
+
+  return assembleScheme(moduleIds, thoughts, scheme);
 }
 
 function delay(ms: number) {

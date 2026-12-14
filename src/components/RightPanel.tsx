@@ -2,32 +2,55 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { generateCode } from '../utils/codeGenerator';
 import { allocatePins } from '../utils/pinAllocator';
+import { bomToText, generateBom } from '../utils/bomGenerator';
+import { BomPanel } from './BomPanel';
 import { ControlPanel } from './ControlPanel';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { motion, AnimatePresence } from 'framer-motion';
 
-type Tab = 'code' | 'analysis' | 'control';
+type Tab = 'code' | 'bom' | 'analysis' | 'control';
 
 const TAB_LABELS: Record<Tab, string> = {
-  code: '固件代码',
-  analysis: 'AI 分析',
-  control: '设备控制',
+  code: '固件',
+  bom: '清单',
+  analysis: '分析',
+  control: '控制',
 };
 
+const TABS = Object.keys(TAB_LABELS) as Tab[];
+
 export const RightPanel = () => {
-  const { selectedModuleIds, analysis, isAnalyzing } = useStore();
+  const { selectedModuleIds, analysis, isAnalyzing, currentScheme } = useStore();
   const [tab, setTab] = useState<Tab>('code');
   const [copied, setCopied] = useState(false);
-  // 手动选择模组同样走自动引脚分配，代码头部附接线表
-  const code = useMemo(() => {
+
+  // 手动选择模组同样走自动引脚分配，代码头部附接线表。
+  const { code, bomText } = useMemo(() => {
     const allocation = allocatePins(selectedModuleIds);
-    return generateCode(selectedModuleIds, allocation.allocations, allocation.wiring);
-  }, [selectedModuleIds]);
+    return {
+      code: generateCode(
+        selectedModuleIds,
+        allocation.allocations,
+        allocation.wiring,
+        currentScheme?.rules ?? [],
+      ),
+      bomText: bomToText(generateBom(selectedModuleIds)),
+    };
+  }, [selectedModuleIds, currentScheme]);
+
+  const canCopy = tab === 'code' || tab === 'bom';
+  const copyLabel = tab === 'bom' ? '复制器件清单' : '复制固件代码';
+
+  const changeTab = (nextTab: Tab) => {
+    setCopied(false);
+    setTab(nextTab);
+  };
 
   const handleCopy = async () => {
+    if (!canCopy) return;
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(tab === 'bom' ? bomText : code);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -40,10 +63,10 @@ export const RightPanel = () => {
       {/* Header with segmented tabs */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-line">
         <div className="flex gap-1 bg-paper rounded-lg p-1">
-          {(['code', 'analysis', 'control'] as Tab[]).map((t) => (
+          {TABS.map((t) => (
             <button
               key={t}
-              onClick={() => setTab(t)}
+              onClick={() => changeTab(t)}
               className={`px-3 py-1 rounded-md text-[12px] font-medium transition-all ${
                 tab === t ? 'bg-white text-ink shadow-sm' : 'text-sub hover:text-ink'
               }`}
@@ -52,13 +75,15 @@ export const RightPanel = () => {
             </button>
           ))}
         </div>
-        <button
-          onClick={handleCopy}
-          title="复制代码"
-          className="text-sub hover:text-ink transition-colors text-[13px] w-8"
-        >
-          {copied ? '✓' : '⧉'}
-        </button>
+        {canCopy && (
+          <button
+            onClick={handleCopy}
+            title={copyLabel}
+            className="text-sub hover:text-ink transition-colors text-[13px] w-8"
+          >
+            {copied ? '✓' : '⧉'}
+          </button>
+        )}
       </div>
 
       {/* Content */}
@@ -95,6 +120,16 @@ export const RightPanel = () => {
                 </SyntaxHighlighter>
               </div>
             </motion.div>
+          ) : tab === 'bom' ? (
+            <motion.div
+              key="bom"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="h-full"
+            >
+              <BomPanel />
+            </motion.div>
           ) : tab === 'analysis' ? (
             <motion.div
               key="analysis"
@@ -127,15 +162,17 @@ export const RightPanel = () => {
         </AnimatePresence>
       </div>
 
-      {/* Bottom CTA：柠檬黄主按钮 */}
-      <div className="p-4 border-t border-line">
-        <button
-          onClick={handleCopy}
-          className="w-full py-3 rounded-lg bg-accent text-ink font-semibold text-[14px] shadow-sm flex items-center justify-center gap-2 transition-all hover:brightness-95 active:scale-[0.99]"
-        >
-          {copied ? '✓ 已复制到剪贴板' : '复制固件代码'}
-        </button>
-      </div>
+      {/* Bottom CTA：仅在可复制的内容页显示 */}
+      {canCopy && (
+        <div className="p-4 border-t border-line">
+          <button
+            onClick={handleCopy}
+            className="w-full py-3 rounded-lg bg-accent text-ink font-semibold text-[14px] shadow-sm flex items-center justify-center gap-2 transition-all hover:brightness-95 active:scale-[0.99]"
+          >
+            {copied ? '✓ 已复制到剪贴板' : copyLabel}
+          </button>
+        </div>
+      )}
     </div>
   );
 };
