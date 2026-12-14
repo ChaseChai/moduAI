@@ -12,7 +12,9 @@ export type ModuleType =
   | 'actuator' // 执行器
   | 'display'  // 显示
   | 'comm'     // 通信
-  | 'module';  // 其他功能模组（继电器等）
+  | 'module'   // 其他功能模组（继电器等）
+  | 'passive'  // 电阻、电容等无源器件
+  | 'prototyping'; // 面包板等实验搭建工具
 
 /** 标准化接口总线 —— 未来协议兼容校验引擎的基础 */
 export type BusType =

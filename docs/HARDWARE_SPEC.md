@@ -11,8 +11,8 @@
 |------|------|------|
 | `id` | 全局唯一，kebab-case | `hc-sr04` |
 | `name` | 型号或通用名 | `HC-SR04` |
-| `type` | 功能分类 | `mcu` / `sensor` / `input` / `actuator` / `display` / `comm` / `module` |
-| `voltage` | 工作电压 | `3.3-5V` |
+| `type` | 功能分类 | `mcu` / `sensor` / `input` / `actuator` / `display` / `comm` / `module` / `passive` / `prototyping` |
+| `voltage` | 工作电压或器件规格 | `3.3-5V` / `220 Ω · 1/4 W` |
 | `interfaces` | 使用的总线 | `GPIO` / `ADC` / `PWM` / `I2C` / `UART` / `SPI` / `OneWire` |
 | `i2cAddress` | I2C 地址（仅 I2C 设备必填） | `0x3C` |
 | `libraries` | Arduino Library Manager 依赖库检索名 | `DHT sensor library` |
@@ -25,9 +25,10 @@
 - 引脚一律用 `#define XXX_PIN n` 定义，不写魔法数字；
 - `loop` 段只写采集/输出，**业务联动逻辑**由未来的联动规则层负责，不在模板里写死场景；
 - 需要实测标定的阈值（土壤、MQ-2 等）必须加注释说明；
-- 注释用中文，与生成代码的风格保持一致。
+- 注释用中文，与生成代码的风格保持一致；
+- `passive` 与 `prototyping` 用于基础器件和实验搭建工具，不参与自动引脚分配，也不要求固件模板。
 
-## 2. 当前收录清单（24 个）
+## 2. 当前收录清单（33 个）
 
 ### 主控（1）
 | ID | 名称 | 说明 |
@@ -88,6 +89,21 @@
 |----|------|------|----------|
 | `button` | 轻触按键 | GPIO（内部上拉） | OUT → 33 |
 | `potentiometer` | 电位器旋钮 | ADC | AO → 32 |
+
+### 基础无源器件与实验工具（9）
+| ID | 名称 | 规格 / 视觉特征 |
+|----|------|----------------|
+| `resistor-220` | 220 Ω 直插电阻 | 1/4 W，红红棕金四环 |
+| `resistor-1k` | 1 kΩ 直插电阻 | 1/4 W，棕黑红金四环 |
+| `resistor-10k` | 10 kΩ 直插电阻 | 1/4 W，棕黑橙金四环 |
+| `resistor-1k-1w` | 1 kΩ 大功率电阻 | 1 W，较大封装，棕黑红金四环 |
+| `ceramic-cap-100nf` | 100 nF 陶瓷电容 | `104` 标识，无极性 |
+| `electrolytic-cap-10uf` | 10 µF 电解电容 | 25 V，容量与负极标识 |
+| `electrolytic-cap-100uf` | 100 µF 电解电容 | 25 V，容量与负极标识 |
+| `electrolytic-cap-1000uf` | 1000 µF 电解电容 | 25 V，较大封装，容量与负极标识 |
+| `breadboard-830` | 830 孔 MB-102 面包板 | 630 个元件孔、200 个电源轨孔及行列坐标 |
+
+这些对象用于器件认知和组装演示，不自动分配 GPIO，也不生成固件。当前模型展示外观与极性，不表示已具备 SPICE 电路仿真或面包板内部导通求解能力。
 
 ## 3. 引脚分配原则（ESP32-WROOM）
 

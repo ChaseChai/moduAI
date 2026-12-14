@@ -51,7 +51,7 @@ export function bomToText(bom: BomResult): string {
     `共 ${bom.items.length} 类，${bom.totalQuantity} 件`,
     '',
     ...bom.items.map((item, index) =>
-      `${index + 1}. ${item.name} × ${item.quantity}\n   用途：${item.description}\n   工作电压：${item.voltage}`,
+      `${index + 1}. ${item.name} × ${item.quantity}\n   用途：${item.description}\n   规格：${item.voltage}`,
     ),
     ...(bom.libraries.length > 0 ? ['', `Arduino 依赖库：${bom.libraries.join('、')}`] : []),
     '',

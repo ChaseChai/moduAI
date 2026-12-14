@@ -25,6 +25,13 @@ export function generateCode(
   if (modules.length === 0) {
     return '// 在下方用自然语言描述你的创意，AI 会自动完成选型与接线…\n// Describe your idea below. ModuAI handles modules & wiring automatically.';
   }
+  if (modules.every((module) => module.type === 'passive' || module.type === 'prototyping')) {
+    return [
+      '// 当前选择为基础器件或实验搭建工具，不需要固件。',
+      '// 电阻请核对色环与额定功率；电解电容请注意正负极。',
+      '// 面包板接线前请断开电源，并确认同一排孔的导通关系。',
+    ].join('\n');
+  }
 
   const collect = (key: 'includes' | 'globals' | 'setup' | 'loop') =>
     dedupe(

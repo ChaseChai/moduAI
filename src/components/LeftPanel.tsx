@@ -43,8 +43,10 @@ export const LeftPanel = () => {
             {filteredModules.map((module) => {
               const isSelected = selectedModuleIds.includes(module.id);
               return (
-                <div
+                <button
+                  type="button"
                   key={module.id}
+                  aria-pressed={isSelected}
                   onClick={() => toggleModule(module.id)}
                   className={`cursor-pointer select-none rounded-xl border p-3 flex flex-col items-center text-center transition-all duration-200
                     ${isSelected
@@ -58,7 +60,7 @@ export const LeftPanel = () => {
                   {isSelected && (
                     <span className="mt-2 px-2 py-0.5 rounded bg-hl text-ink text-[10px] font-medium">已加入方案</span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>

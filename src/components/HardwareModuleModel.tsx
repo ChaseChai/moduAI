@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { Group } from 'three';
 import { HARDWARE_CATALOG } from '../data/catalog';
 import { useStore } from '../store/useStore';
+import { PassiveComponentModel } from './PassiveComponentModel';
 
 type Point3 = [number, number, number];
 
@@ -317,6 +318,7 @@ export function HardwareModuleModel({ id }: { id: string }) {
     if (id === 'neopixel') return <NeoPixelModel on={on} />;
     if (id === 'relay') return <RelayModel on={on} />;
     if (id === 'dht11' || id === 'dht22') return <DhtModel />;
+    if (HARDWARE_CATALOG[id]?.type === 'passive') return <PassiveComponentModel id={id} />;
     return <GenericModel id={id} on={on} />;
   })();
 

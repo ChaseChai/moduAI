@@ -86,7 +86,7 @@ function buildSystemPrompt(): string {
 【硬性约束】
 1. modules 只能使用以下白名单模组 id，禁止虚构或推荐未收录的器件：
 ${whitelist}
-2. 每个方案必须包含且仅包含一个主控（esp32）。
+2. 需要控制或采集数据的方案必须包含且仅包含一个主控（esp32）；单纯认识无源器件或面包板时不要强加主控。
 3. 只输出白名单模组能实现的方案；用户需求超出能力时，选择最接近的可行子集，不要编造。
 
 【输出 JSON 结构】
@@ -146,10 +146,14 @@ async function analyzeWithLLM(prompt: string): Promise<HardwareScheme> {
 
 /** 把合法 Scheme 转成 UI 层使用的 HardwareScheme */
 function schemeToHardwareScheme(scheme: Scheme): HardwareScheme {
-  // 兜底：确保有主控（LLM 可能遗漏，校验器只管白名单不管主控）
+  // 仅控制类方案兜底补主控，基础器件认知不强制生成固件目标。
   const modules = [...scheme.modules];
   const hasMcu = modules.some((id) => HARDWARE_CATALOG[id]?.type === 'mcu');
-  if (!hasMcu) modules.unshift(DEFAULT_MCU_ID);
+  const needsMcu = modules.some((id) => {
+    const type = HARDWARE_CATALOG[id]?.type;
+    return type !== 'passive' && type !== 'prototyping';
+  });
+  if (!hasMcu && needsMcu) modules.unshift(DEFAULT_MCU_ID);
 
   const thoughts: string[] = [
     `方案：${scheme.name}`,
@@ -196,9 +200,10 @@ async function localRuleEngine(prompt: string): Promise<HardwareScheme> {
     return { thoughtProcess: thoughts.join('\n'), moduleIds: [], code: generateCode([]) };
   }
 
-  // 匹配到外围模组但缺主控时，自动补充默认主控
+  // 只有需要控制的方案才补主控；认识无源器件或面包板时不强加 ESP32。
   const hasMcu = matched.some((m) => m.module.type === 'mcu');
-  if (!hasMcu) {
+  const needsMcu = matched.some((m) => m.module.type !== 'passive' && m.module.type !== 'prototyping');
+  if (!hasMcu && needsMcu) {
     const mcu = HARDWARE_CATALOG[DEFAULT_MCU_ID];
     matched.unshift({ module: mcu, hits: ['自动补充'] });
     thoughts.push(`方案需要主控，已自动加入 ${mcu.name}。`);

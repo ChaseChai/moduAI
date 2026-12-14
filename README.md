@@ -5,7 +5,7 @@
 **Describe it. Assemble it. Run it — the application layer for hardware.**
 
 ![Status](https://img.shields.io/badge/Status-Software_Prototype-f5d90a?style=flat-square)
-![Modules](https://img.shields.io/badge/Standard_Modules-24-60a5fa?style=flat-square)
+![Modules](https://img.shields.io/badge/Standard_Modules-33-60a5fa?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-4f8b73?style=flat-square)
 
 > 正如 Cursor 等 AI 编程工具让非科班用户也能做出软件产品，ModuAI 希望成为**电子硬件创作的 Cursor 式入口**，让普通人也能把产品想法做成硬件原型。
@@ -46,7 +46,8 @@ ModuAI 不是要求用户学习专业工具的电路编辑器，也不是强调�
 ## 当前已实现
 
 - **自然语言生成方案**：支持 OpenAI 兼容的大模型接口；未配置 API Key 时，自动使用本地规则引擎，离线也能演示。
-- **24 个标准化硬件模组**：覆盖 ESP32、环境传感器、人体红外、超声波、舵机、蜂鸣器、显示器、继电器等常用器件。
+- **33 个标准化硬件对象**：覆盖 ESP32、环境传感器、人体红外、超声波、舵机、蜂鸣器、显示器、继电器等常用模组，以及基础无源器件和面包板。
+- **基础实验器件**：收录 220 Ω、1 kΩ、10 kΩ、1 kΩ／1 W 直插电阻，100 nF 陶瓷电容，10／100／1000 µF 电解电容和 830 孔 MB-102 面包板；展示电阻色环、电容标识、电解电容极性与面包板电源轨。
 - **自动引脚与接线**：根据模组规范分配 GPIO、ADC 和 I2C，检查电压、引脚及总线冲突。
 - **BOM 器件清单**：自动合并模组数量，整理中文名称、用途、工作电压和 Arduino 依赖库，并支持一键复制。
 - **场景联动固件**：将“当检测到有人移动，就打开蜂鸣器”这类 `when / then` 规则编译进固件；无法识别的规则会明确提示，不会静默丢弃。
@@ -127,7 +128,7 @@ npm run preview  # 预览生产构建
 ### 阶段一：软件工具（当前）
 
 - [x] Scheme JSON 契约、模组白名单与大模型双通道
-- [x] 24 个标准模组与自动引脚分配、兼容性校验
+- [x] 33 个标准模组与自动引脚分配、兼容性校验
 - [x] 3D 模组库、自动组装动画与虚拟设备控制
 - [x] BOM 器件清单生成（价格与采购链接在 M4 接入）
 - [x] `when / then` 联动规则编译为固件代码（实物编译与烧录在 M3 验证）

@@ -1,7 +1,8 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Environment, ContactShadows, Preload, useGLTF, Line, Html, RoundedBox } from '@react-three/drei';
+import { OrbitControls, Environment, ContactShadows, Preload, useGLTF, Line, Html } from '@react-three/drei';
 import { useStore } from '../store/useStore';
 import { HardwareModuleModel } from './HardwareModuleModel';
+import { BreadboardModel } from './PassiveComponentModel';
 import { HARDWARE_CATALOG } from '../data/catalog';
 import { getModelAsset } from '../data/modelRegistry';
 import { allocatePins } from '../utils/pinAllocator';
@@ -11,49 +12,6 @@ import type { ReactNode } from 'react';
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 import type { Group } from 'three';
 import type { Line2 } from 'three-stdlib';
-
-const Breadboard = () => {
-  const holes = useMemo(() => {
-    const points: Point3[] = [];
-    for (let row = 0; row < 20; row += 1) {
-      const z = -2.5 + row * 0.26;
-      [-1.22, -0.98, -0.74, -0.5, -0.26, 0.26, 0.5, 0.74, 0.98, 1.22].forEach((x) => {
-        points.push([x, 0.207, z]);
-      });
-      [-1.67, 1.67].forEach((x) => points.push([x, 0.207, z]));
-    }
-    return points;
-  }, []);
-
-  return (
-    <group position={[0, -0.5, 0]}>
-      <RoundedBox args={[4, 0.4, 6]} radius={0.1} smoothness={4} receiveShadow castShadow>
-        <meshPhysicalMaterial color="#f8f7f2" roughness={0.72} metalness={0.02} clearcoat={0.15} />
-      </RoundedBox>
-      <mesh position={[0, 0.205, 0]}>
-        <boxGeometry args={[0.18, 0.018, 5.5]} />
-        <meshStandardMaterial color="#deddd7" roughness={0.8} />
-      </mesh>
-      {[
-        { x: -1.82, color: '#d66a64' },
-        { x: -1.52, color: '#6a8fbd' },
-        { x: 1.52, color: '#d66a64' },
-        { x: 1.82, color: '#6a8fbd' },
-      ].map(({ x, color }) => (
-        <mesh key={x} position={[x, 0.208, 0]}>
-          <boxGeometry args={[0.025, 0.012, 5.55]} />
-          <meshStandardMaterial color={color} roughness={0.7} />
-        </mesh>
-      ))}
-      {holes.map((position, index) => (
-        <mesh key={index} position={position}>
-          <boxGeometry args={[0.085, 0.015, 0.085]} />
-          <meshStandardMaterial color="#343638" roughness={0.9} />
-        </mesh>
-      ))}
-    </group>
-  );
-};
 
 /** 模组运行状态的一句话描述（浮层标签用） */
 function deviceStatusText(id: string, state?: { on?: boolean; angle?: number }): string {
@@ -202,7 +160,9 @@ const NodeModule = ({
       position={[position[0] * 1.16, position[1] + 2.4, position[2] * 1.16]}
       scale={0.001}
     >
-      {hasAsset ? (
+      {id === 'breadboard-830' ? (
+        <BreadboardModel />
+      ) : hasAsset ? (
         <ModelErrorBoundary fallback={<HardwareModuleModel id={id} />}>
           <Suspense fallback={null}>
             <GLBModel id={id} />
@@ -280,7 +240,11 @@ export const Scene3D = () => {
 
         <Suspense fallback={null}>
           <group position={[0, -1, 0]}>
-            <Breadboard />
+            {!selectedModuleIds.includes('breadboard-830') && (
+              <group position={[0, -0.5, 0]}>
+                <BreadboardModel />
+              </group>
+            )}
 
             {ordered.map((id, index) => (
               <NodeModule

@@ -42,7 +42,7 @@ export const BomPanel = () => {
                   <span className="shrink-0 text-[12px] font-semibold text-[#2563eb]">× {item.quantity}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-sub">{item.description}</p>
-                <p className="mt-2 text-[10px] text-sub/80">工作电压：{item.voltage}</p>
+                <p className="mt-2 text-[10px] text-sub/80">规格：{item.voltage}</p>
               </div>
             </div>
           </div>
